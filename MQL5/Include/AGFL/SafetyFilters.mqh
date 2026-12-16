@@ -1,6 +1,6 @@
 //+------------------------------------------------------------------+
 //| SafetyFilters.mqh                                                |
-//| Demo/account/data/spread gates. No trading execution.             |
+//| Demo/account/data validation. No spread filter or execution.     |
 //+------------------------------------------------------------------+
 #ifndef AGFL_SAFETY_FILTERS_MQH
 #define AGFL_SAFETY_FILTERS_MQH
@@ -16,9 +16,7 @@ bool AGFL_ValidateDemoAccount(const long expectedLogin,
    return true;
   }
 
-bool AGFL_DataAndSpreadGate(const ENUM_TIMEFRAMES tf,
-                            const double maxSpreadToATR,
-                            string &reason)
+bool AGFL_DataGate(const ENUM_TIMEFRAMES tf,string &reason)
   {
    MqlTick tick;
    if(!SymbolInfoTick(_Symbol,tick))
@@ -37,23 +35,7 @@ bool AGFL_DataAndSpreadGate(const ENUM_TIMEFRAMES tf,
    if(copied<30)
      { reason="WAIT: insufficient price history"; return false; }
 
-   double atr=0.0;
-   for(int i=1;i<=14;i++)
-     {
-      double prev=rates[i+1].close;
-      double tr=MathMax(rates[i].high-rates[i].low,
-                 MathMax(MathAbs(rates[i].high-prev),MathAbs(rates[i].low-prev)));
-      atr+=tr;
-     }
-   atr/=14.0;
-   if(atr<=0.0)
-     { reason="WAIT: ATR unavailable"; return false; }
-
-   double spread=tick.ask-tick.bid;
-   if(spread>atr*maxSpreadToATR)
-     { reason="WAIT: spread exceeds ATR-relative limit"; return false; }
-
-   reason="DATA/SPREAD OK";
+   reason="DATA OK";
    return true;
   }
 
