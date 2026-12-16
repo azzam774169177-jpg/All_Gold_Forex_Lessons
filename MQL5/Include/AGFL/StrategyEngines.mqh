@@ -81,7 +81,7 @@ int AGFL_EvaluateEngine(const int id,MqlRates &r[],const int n)
         {
          double level=AGFL_Highest(r,3,12);
          if(r[2].close>level && r[1].low<=level+atr*0.15 && c>level && AGFL_Bull(r,1)) return 1;
-         level=AGFL_L lowest(r,3,12);
+         level=AGFL_Lowest(r,3,12);
          if(r[2].close<level && r[1].high>=level-atr*0.15 && c<level && AGFL_Bear(r,1)) return -1;
          break;
         }
