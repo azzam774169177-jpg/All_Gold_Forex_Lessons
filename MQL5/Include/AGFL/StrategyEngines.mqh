@@ -88,8 +88,12 @@ int AGFL_EvaluateEngine(const int id,MqlRates &r[],const int n)
       case 3: // Liquidity sweep and close back inside
         {
          double priorLow=AGFL_Lowest(r,3,12),priorHigh=AGFL_Highest(r,3,12);
-         if(r[2].low<priorLow && c>priorLow && AGFL_Bull(r,1)) return 1;
-         if(r[2].high>priorHigh && c<priorHigh && AGFL_Bear(r,1)) return -1;
+         bool equalLows=AGFL_EqualLows(r,3,20,atr*0.08);
+         bool equalHighs=AGFL_EqualHighs(r,3,20,atr*0.08);
+         if((r[2].low<priorLow || (equalLows && r[2].low<AGFL_Lowest(r,3,20))) &&
+            c>priorLow && AGFL_Bull(r,1)) return 1;
+         if((r[2].high>priorHigh || (equalHighs && r[2].high>AGFL_Highest(r,3,20))) &&
+            c<priorHigh && AGFL_Bear(r,1)) return -1;
          break;
         }
       case 4: // Structure break with displacement
@@ -150,8 +154,13 @@ int AGFL_EvaluateEngine(const int id,MqlRates &r[],const int n)
         {
          double vw=AGFL_VWAP(r,1,24);
          double range=AGFL_Highest(r,1,20)-AGFL_Lowest(r,1,20);
-         if(range<atr*12.0 && r[1].low<vw-atr*0.25 && c>vw && AGFL_Bull(r,1)) return 1;
-         if(range<atr*12.0 && r[1].high>vw+atr*0.25 && c<vw && AGFL_Bear(r,1)) return -1;
+         double rsi=AGFL_CalcRSI(r,1,14);
+         double bbMid=0.0,bbUpper=0.0,bbLower=0.0;
+         AGFL_Bollinger(r,1,20,2.0,bbMid,bbUpper,bbLower);
+         if(range<atr*12.0 && rsi<38.0 && r[1].low<MathMin(vw,bbLower+atr*0.15) &&
+            c>vw && AGFL_Bull(r,1)) return 1;
+         if(range<atr*12.0 && rsi>62.0 && r[1].high>MathMax(vw,bbUpper-atr*0.15) &&
+            c<vw && AGFL_Bear(r,1)) return -1;
          break;
         }
       case 12: // Volatility expansion with directional close
@@ -178,8 +187,11 @@ int AGFL_EvaluateEngine(const int id,MqlRates &r[],const int n)
         {
          int up=0,dn=0;
          for(int i=2;i<9;i++) { if(AGFL_Bull(r,i)) up++; if(AGFL_Bear(r,i)) dn++; }
-         if(up>=5 && r[1].high>AGFL_Highest(r,2,8) && AGFL_Bear(r,1) && AGFL_Body(r,1)>atr*0.35) return -1;
-         if(dn>=5 && r[1].low<AGFL_Lowest(r,2,8) && AGFL_Bull(r,1) && AGFL_Body(r,1)>atr*0.35) return 1;
+         double rsi=AGFL_CalcRSI(r,1,14);
+         if(up>=5 && rsi>68.0 && r[1].high>AGFL_Highest(r,2,8) &&
+            AGFL_Bear(r,1) && AGFL_Body(r,1)>atr*0.35) return -1;
+         if(dn>=5 && rsi<32.0 && r[1].low<AGFL_Lowest(r,2,8) &&
+            AGFL_Bull(r,1) && AGFL_Body(r,1)>atr*0.35) return 1;
          break;
         }
       case 17: // False breakout trap: close back within prior range
