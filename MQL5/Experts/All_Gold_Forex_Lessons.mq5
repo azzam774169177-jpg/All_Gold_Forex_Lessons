@@ -23,6 +23,7 @@ enum Decision
    DECISION_SELL = -1
   };
 
+#include <AGFL/MarketContext.mqh>
 #include <AGFL/StrategyEngines.mqh>
 #include <AGFL/MultiTimeframe.mqh>
 #include <AGFL/SafetyFilters.mqh>
