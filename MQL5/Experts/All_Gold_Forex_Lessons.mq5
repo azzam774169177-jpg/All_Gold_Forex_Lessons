@@ -1,6 +1,6 @@
 //+------------------------------------------------------------------+
 //| All_Gold_Forex_Lessons.mq5                                       |
-//| v0.31 - Demo-locked MTF research EA; no news filter, no orders.  |
+//| v0.32 - Demo research brain, confluence and technical plan only.  |
 //+------------------------------------------------------------------+
 #property strict
 #property version   "0.32"
@@ -30,7 +30,6 @@ enum Decision
 #include <AGFL/MarketStructure.mqh>
 #include <AGFL/TradePlan.mqh>
 #include <AGFL/ExternalContext.mqh>
-#include <AGFL/MarketContext.mqh>
 
 datetime g_last_bar=0;
 
