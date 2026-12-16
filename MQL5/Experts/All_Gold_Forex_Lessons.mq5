@@ -1,9 +1,9 @@
 //+------------------------------------------------------------------+
 //| All_Gold_Forex_Lessons.mq5                                       |
-//| v0.30 - Demo-locked MTF research EA; no news filter, no orders.  |
+//| v0.31 - Demo-locked MTF research EA; no news filter, no orders.  |
 //+------------------------------------------------------------------+
 #property strict
-#property version   "0.30"
+#property version   "0.31"
 #property description "Demo-only multi-timeframe research. News module excluded. Execution disabled."
 
 #define ALLOWED_LOGIN 43515910
@@ -23,6 +23,7 @@ enum Decision
 #include <AGFL/StrategyEngines.mqh>
 #include <AGFL/MultiTimeframe.mqh>
 #include <AGFL/SafetyFilters.mqh>
+#include <AGFL/MarketStructure.mqh>
 
 datetime g_last_bar=0;
 
@@ -92,6 +93,11 @@ Decision CentralBrain()
         }
      }
 
+   // Add independent confirmed swing/BOS/sweep evidence to engine structure votes.
+   int structureSignal=AGFL_GetStructureSignal(rates,copied);
+   if(structureSignal==1 || structureSignal==2) structuralBuy=true;
+   if(structureSignal==-1 || structureSignal==-2) structuralSell=true;
+
    // Central brain requires engine agreement, structural confirmation,
    // and alignment across higher, middle and entry timeframes.
    if(mtf.higher_bias>0 && mtf.mid_bias>0 && mtf.entry_bias>0 &&
@@ -121,6 +127,7 @@ Decision CentralBrain()
    if(InpEnableDiagnostics)
       Print("CENTRAL BRAIN: WAIT | BUY=",buyVotes," SELL=",sellVotes,
             " | MTF=",mtf.higher_bias,"/",mtf.mid_bias,"/",mtf.entry_bias,
+            " | structure=",structureSignal,
             " | structural confirmation or engine agreement missing");
    return DECISION_WAIT;
   }
