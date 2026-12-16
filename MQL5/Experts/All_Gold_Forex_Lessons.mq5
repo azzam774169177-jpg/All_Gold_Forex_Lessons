@@ -1,15 +1,16 @@
 //+------------------------------------------------------------------+
 //| All_Gold_Forex_Lessons.mq5                                       |
-//| v0.20 - Demo-locked, analysis-only multi-engine research EA.     |
+//| v0.30 - Demo-locked MTF research EA; no news filter, no orders.  |
 //+------------------------------------------------------------------+
 #property strict
-#property version   "0.20"
-#property description "Demo-locked 18-engine analysis. Trading execution disabled."
+#property version   "0.30"
+#property description "Demo-only multi-timeframe research. News module excluded. Execution disabled."
 
 #define ALLOWED_LOGIN 43515910
 #define ALLOWED_SERVER "Weltrade-Demo"
 #define ALLOWED_SYMBOL "XAUUSD_i"
 #define EXECUTION_ENABLED false
+#define MAX_SPREAD_TO_M1_ATR 0.20
 
 input bool InpEnableDiagnostics = true;
 
@@ -21,34 +22,53 @@ enum Decision
   };
 
 #include <AGFL/StrategyEngines.mqh>
+#include <AGFL/MultiTimeframe.mqh>
+#include <AGFL/SafetyFilters.mqh>
 
 datetime g_last_bar=0;
 
 bool ValidateEnvironment()
   {
-   long login=AccountInfoInteger(ACCOUNT_LOGIN);
-   string server=AccountInfoString(ACCOUNT_SERVER);
-   string symbol=_Symbol;
-
-   if(login!=ALLOWED_LOGIN)
-     { Print("SAFETY BLOCK: wrong account. Expected ",ALLOWED_LOGIN,", got ",login); return false; }
-   if(server!=ALLOWED_SERVER)
-     { Print("SAFETY BLOCK: wrong server. Expected ",ALLOWED_SERVER,", got ",server); return false; }
-   if(symbol!=ALLOWED_SYMBOL)
-     { Print("SAFETY BLOCK: wrong symbol. Expected ",ALLOWED_SYMBOL,", got ",symbol); return false; }
-   if(AccountInfoInteger(ACCOUNT_TRADE_MODE)!=ACCOUNT_TRADE_MODE_DEMO)
-     { Print("SAFETY BLOCK: non-demo account."); return false; }
+   if(!AGFL_ValidateDemoAccount(ALLOWED_LOGIN,ALLOWED_SERVER,ALLOWED_SYMBOL))
+     {
+      Print("SAFETY BLOCK: account/server/symbol/demo validation failed.");
+      Print("Expected login=",ALLOWED_LOGIN," server=",ALLOWED_SERVER,
+            " symbol=",ALLOWED_SYMBOL," | actual login=",
+            AccountInfoInteger(ACCOUNT_LOGIN)," server=",
+            AccountInfoString(ACCOUNT_SERVER)," symbol=",_Symbol,
+            " trade_mode=",AccountInfoInteger(ACCOUNT_TRADE_MODE));
+      return false;
+     }
    return true;
   }
 
 Decision CentralBrain()
   {
+   string gateReason="";
+   if(!AGFL_DataAndSpreadGate(PERIOD_M1,MAX_SPREAD_TO_M1_ATR,gateReason))
+     {
+      if(InpEnableDiagnostics) Print("CENTRAL BRAIN: ",gateReason);
+      return DECISION_WAIT;
+     }
+
+   AGFL_MTF_STATE mtf;
+   if(!AGFL_GetMTFState(mtf))
+     {
+      if(InpEnableDiagnostics)
+         Print("CENTRAL BRAIN: ",mtf.reason,
+               " | D1=",mtf.d1," H4=",mtf.h4," H1=",mtf.h1,
+               " M30=",mtf.m30," M15=",mtf.m15,
+               " M5=",mtf.m5," M1=",mtf.m1);
+      return DECISION_WAIT;
+     }
+
    MqlRates rates[];
    ArraySetAsSeries(rates,true);
    int copied=CopyRates(_Symbol,PERIOD_M1,0,100,rates);
    if(copied<60)
      {
-      Print("CENTRAL BRAIN: WAIT - insufficient M1 history: ",copied);
+      if(InpEnableDiagnostics)
+         Print("CENTRAL BRAIN: WAIT - insufficient M1 history: ",copied);
       return DECISION_WAIT;
      }
 
@@ -73,39 +93,51 @@ Decision CentralBrain()
         }
      }
 
-   // Conservative research gate: at least 3 aligned engines, a structural
-   // confirmation, and no more than one opposing engine. Still no execution.
-   if(buyVotes>=3 && structuralBuy && sellVotes<=1)
+   // Central brain requires engine agreement, structural confirmation,
+   // and alignment across higher, middle and entry timeframes.
+   if(mtf.higher_bias>0 && mtf.mid_bias>0 && mtf.entry_bias>0 &&
+      buyVotes>=3 && structuralBuy && sellVotes<=1)
      {
       if(InpEnableDiagnostics)
          Print("CENTRAL BRAIN: BUY research signal | buy=",buyVotes,
-               " sell=",sellVotes," engines=",buyList);
+               " sell=",sellVotes," engines=",buyList,
+               " | MTF D1/H4/H1=",mtf.d1,"/",mtf.h4,"/",mtf.h1,
+               " M30/M15=",mtf.m30,"/",mtf.m15,
+               " M5/M1=",mtf.m5,"/",mtf.m1);
       return DECISION_BUY;
      }
-   if(sellVotes>=3 && structuralSell && buyVotes<=1)
+
+   if(mtf.higher_bias<0 && mtf.mid_bias<0 && mtf.entry_bias<0 &&
+      sellVotes>=3 && structuralSell && buyVotes<=1)
      {
       if(InpEnableDiagnostics)
          Print("CENTRAL BRAIN: SELL research signal | sell=",sellVotes,
-               " buy=",buyVotes," engines=",sellList);
+               " buy=",buyVotes," engines=",sellList,
+               " | MTF D1/H4/H1=",mtf.d1,"/",mtf.h4,"/",mtf.h1,
+               " M30/M15=",mtf.m30,"/",mtf.m15,
+               " M5/M1=",mtf.m5,"/",mtf.m1);
       return DECISION_SELL;
      }
 
    if(InpEnableDiagnostics)
       Print("CENTRAL BRAIN: WAIT | BUY=",buyVotes," SELL=",sellVotes,
-            " | structural confirmation required");
+            " | MTF=",mtf.higher_bias,"/",mtf.mid_bias,"/",mtf.entry_bias,
+            " | structural confirmation or engine agreement missing");
    return DECISION_WAIT;
   }
 
 int OnInit()
   {
-   Print("All_Gold_Forex_Lessons v0.20 initializing.");
+   Print("All_Gold_Forex_Lessons v0.30 initializing.");
    if(!ValidateEnvironment()) return INIT_FAILED;
    if(EXECUTION_ENABLED)
      {
       Print("FATAL: execution must remain disabled in this research build.");
       return INIT_FAILED;
      }
-   Print("Safety checks passed. 18 analysis engines loaded; execution disabled.");
+   Print("Safety checks passed. 18 engines + D1/H4/H1/M30/M15/M5/M1 context loaded.");
+   Print("News filter intentionally excluded from demo build.");
+   Print("Analysis-only mode. No orders will be sent.");
    return INIT_SUCCEEDED;
   }
 
@@ -118,6 +150,6 @@ void OnTick()
    Decision decision=CentralBrain();
    if(InpEnableDiagnostics)
       Print("Final research decision: ",EnumToString((Decision)decision),
-            " | mode=ANALYSIS_ONLY | execution=DISABLED");
+            " | mode=ANALYSIS_ONLY | news=EXCLUDED | execution=DISABLED");
   }
 //+------------------------------------------------------------------+
