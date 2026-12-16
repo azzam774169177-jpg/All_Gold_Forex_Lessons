@@ -15,9 +15,10 @@ bool AGFL_LoadReference(const string symbol,ENUM_TIMEFRAMES tf,MqlRates &r[])
 
 // Positive correlation assumed: +1 bullish SMT for gold, -1 bearish SMT.
 // Reference must be a user-selected, positively correlated instrument.
-int AGFL_EvaluateSMT(const string referenceSymbol,MqlRates &gold[])
+int AGFL_EvaluateSMT(const string referenceSymbol)
   {
-   MqlRates ref[];
+   MqlRates gold[],ref[];
+   if(!AGFL_LoadReference(_Symbol,PERIOD_M15,gold)) return 0;
    if(!AGFL_LoadReference(referenceSymbol,PERIOD_M15,ref)) return 0;
    double goldHigh=-DBL_MAX,goldLow=DBL_MAX;
    double refHigh=-DBL_MAX,refLow=DBL_MAX;
