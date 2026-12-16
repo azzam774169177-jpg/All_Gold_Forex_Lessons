@@ -22,7 +22,8 @@ bool AGFL_FindLastSwingHigh(MqlRates &r[],int n,int &index,double &level)
 bool AGFL_FindLastSwingLow(MqlRates &r[],int n,int &index,double &level)
   {
    index=-1; level=0.0;
-   int limit=MathMin(n-3,80);
+   int limit=n-3;
+   if(limit>80) limit=80;
    for(int i=3;i<limit;i++)
      {
       if(r[i].low<r[i-1].low && r[i].low<r[i-2].low &&
