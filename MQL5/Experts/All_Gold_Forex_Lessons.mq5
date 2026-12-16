@@ -10,7 +10,6 @@
 #define ALLOWED_SERVER "Weltrade-Demo"
 #define ALLOWED_SYMBOL "XAUUSD_i"
 #define EXECUTION_ENABLED false
-#define MAX_SPREAD_TO_M1_ATR 0.20
 
 input bool InpEnableDiagnostics = true;
 
@@ -45,7 +44,7 @@ bool ValidateEnvironment()
 Decision CentralBrain()
   {
    string gateReason="";
-   if(!AGFL_DataAndSpreadGate(PERIOD_M1,MAX_SPREAD_TO_M1_ATR,gateReason))
+   if(!AGFL_DataGate(PERIOD_M1,gateReason))
      {
       if(InpEnableDiagnostics) Print("CENTRAL BRAIN: ",gateReason);
       return DECISION_WAIT;
