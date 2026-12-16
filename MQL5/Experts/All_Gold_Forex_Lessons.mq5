@@ -29,6 +29,7 @@ enum Decision
 #include <AGFL/MarketStructure.mqh>
 #include <AGFL/TradePlan.mqh>
 #include <AGFL/ExternalContext.mqh>
+#include <AGFL/MarketContext.mqh>
 
 datetime g_last_bar=0;
 
