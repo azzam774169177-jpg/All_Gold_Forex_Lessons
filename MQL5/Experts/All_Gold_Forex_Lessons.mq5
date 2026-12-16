@@ -12,6 +12,9 @@
 #define EXECUTION_ENABLED false
 
 input bool InpEnableDiagnostics = true;
+input string InpSMTReferenceSymbol = ""; // positively correlated symbol; optional
+input string InpUSDIndexSymbol = "";      // optional broker symbol
+input string InpYieldSymbol = "";          // optional broker symbol
 
 enum Decision
   {
@@ -25,6 +28,7 @@ enum Decision
 #include <AGFL/SafetyFilters.mqh>
 #include <AGFL/MarketStructure.mqh>
 #include <AGFL/TradePlan.mqh>
+#include <AGFL/ExternalContext.mqh>
 
 datetime g_last_bar=0;
 
@@ -94,6 +98,15 @@ Decision CentralBrain()
         }
      }
 
+   // Optional external context: never blocks analysis when symbols are not configured.
+   int smtSignal=AGFL_EvaluateSMT(InpSMTReferenceSymbol);
+   if(smtSignal>0) { buyVotes++; buyList+="14,"; }
+   else if(smtSignal<0) { sellVotes++; sellList+="14,"; }
+
+   int macroSignal=AGFL_EvaluateUsdYieldContext(InpUSDIndexSymbol,InpYieldSymbol);
+   if(macroSignal>0) { buyVotes++; buyList+="15,"; }
+   else if(macroSignal<0) { sellVotes++; sellList+="15,"; }
+
    // Add independent confirmed swing/BOS/sweep evidence to engine structure votes.
    int structureSignal=AGFL_GetStructureSignal(rates,copied);
    if(structureSignal==1 || structureSignal==2) structuralBuy=true;
@@ -150,6 +163,7 @@ Decision CentralBrain()
    if(InpEnableDiagnostics)
       Print("CENTRAL BRAIN: WAIT | BUY=",buyVotes," SELL=",sellVotes,
             " | MTF=",mtf.higher_bias,"/",mtf.mid_bias,"/",mtf.entry_bias,
+            " | SMT=",smtSignal," macro=",macroSignal,
             " | structure=",structureSignal,
             " | structural confirmation or engine agreement missing");
    return DECISION_WAIT;
