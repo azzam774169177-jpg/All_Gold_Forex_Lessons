@@ -56,8 +56,8 @@ int AGFL_EvaluateUsdYieldContext(const string usdSymbol,const string yieldSymbol
   {
    if(StringLen(usdSymbol)<1 || StringLen(yieldSymbol)<1) return 0;
    int usd=AGFL_ReferenceTrend(usdSymbol);
-   int yield=AGFL_ReferenceTrend(yieldSymbol);
-   if(usd==0 || yield==0 || usd!=yield) return 0;
+   int yieldTrend=AGFL_ReferenceTrend(yieldSymbol);
+   if(usd==0 || yieldTrend==0 || usd!=yieldTrend) return 0;
    return -usd;
   }
 
