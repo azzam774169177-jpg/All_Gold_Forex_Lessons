@@ -3,7 +3,7 @@
 //| v0.31 - Demo-locked MTF research EA; no news filter, no orders.  |
 //+------------------------------------------------------------------+
 #property strict
-#property version   "0.31"
+#property version   "0.32"
 #property description "Demo-only multi-timeframe research. News module excluded. Execution disabled."
 
 #define ALLOWED_LOGIN 43515910
@@ -24,6 +24,7 @@ enum Decision
 #include <AGFL/MultiTimeframe.mqh>
 #include <AGFL/SafetyFilters.mqh>
 #include <AGFL/MarketStructure.mqh>
+#include <AGFL/TradePlan.mqh>
 
 datetime g_last_bar=0;
 
@@ -103,24 +104,46 @@ Decision CentralBrain()
    if(mtf.higher_bias>0 && mtf.mid_bias>0 && mtf.entry_bias>0 &&
       buyVotes>=3 && structuralBuy && sellVotes<=1)
      {
+      double quality=AGFL_SignalQuality(1,buyVotes,sellVotes,structureSignal,mtf);
+      AGFL_TRADE_PLAN plan;
+      bool planReady=AGFL_BuildTradePlan(1,rates,copied,quality,plan);
       if(InpEnableDiagnostics)
-         Print("CENTRAL BRAIN: BUY research signal | buy=",buyVotes,
-               " sell=",sellVotes," engines=",buyList,
+        {
+         Print("CENTRAL BRAIN: BUY research signal | quality=",DoubleToString(quality,1),
+               " | buy=",buyVotes," sell=",sellVotes," engines=",buyList,
                " | MTF D1/H4/H1=",mtf.d1,"/",mtf.h4,"/",mtf.h1,
-               " M30/M15=",mtf.m30,"/",mtf.m15,
-               " M5/M1=",mtf.m5,"/",mtf.m1);
+               " M30/M15=",mtf.m30,"/",mtf.m15," M5/M1=",mtf.m5,"/",mtf.m1);
+         if(planReady)
+            Print("TRADE PLAN ONLY | entry=",DoubleToString(plan.entry,_Digits),
+                  " SL=",DoubleToString(plan.stop_loss,_Digits),
+                  " TP=",DoubleToString(plan.take_profit,_Digits),
+                  " R=",DoubleToString(plan.risk_distance,_Digits),
+                  " | ",plan.reason," | ",plan.invalidation);
+         else Print("TRADE PLAN: unavailable; no execution.");
+        }
       return DECISION_BUY;
      }
 
    if(mtf.higher_bias<0 && mtf.mid_bias<0 && mtf.entry_bias<0 &&
       sellVotes>=3 && structuralSell && buyVotes<=1)
      {
+      double quality=AGFL_SignalQuality(-1,buyVotes,sellVotes,structureSignal,mtf);
+      AGFL_TRADE_PLAN plan;
+      bool planReady=AGFL_BuildTradePlan(-1,rates,copied,quality,plan);
       if(InpEnableDiagnostics)
-         Print("CENTRAL BRAIN: SELL research signal | sell=",sellVotes,
-               " buy=",buyVotes," engines=",sellList,
+        {
+         Print("CENTRAL BRAIN: SELL research signal | quality=",DoubleToString(quality,1),
+               " | sell=",sellVotes," buy=",buyVotes," engines=",sellList,
                " | MTF D1/H4/H1=",mtf.d1,"/",mtf.h4,"/",mtf.h1,
-               " M30/M15=",mtf.m30,"/",mtf.m15,
-               " M5/M1=",mtf.m5,"/",mtf.m1);
+               " M30/M15=",mtf.m30,"/",mtf.m15," M5/M1=",mtf.m5,"/",mtf.m1);
+         if(planReady)
+            Print("TRADE PLAN ONLY | entry=",DoubleToString(plan.entry,_Digits),
+                  " SL=",DoubleToString(plan.stop_loss,_Digits),
+                  " TP=",DoubleToString(plan.take_profit,_Digits),
+                  " R=",DoubleToString(plan.risk_distance,_Digits),
+                  " | ",plan.reason," | ",plan.invalidation);
+         else Print("TRADE PLAN: unavailable; no execution.");
+        }
       return DECISION_SELL;
      }
 
@@ -134,7 +157,7 @@ Decision CentralBrain()
 
 int OnInit()
   {
-   Print("All_Gold_Forex_Lessons v0.30 initializing.");
+   Print("All_Gold_Forex_Lessons v0.32 initializing.");
    if(!ValidateEnvironment()) return INIT_FAILED;
    if(EXECUTION_ENABLED)
      {
